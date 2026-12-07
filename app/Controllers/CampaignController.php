@@ -899,7 +899,7 @@ class CampaignController {
             'Skip Reason',
             'Error Details',
             'Imported Date',
-        ]);
+        ], ',', '"', '\\');
 
         foreach ($recipients as $r) {
             fputcsv($output, [
@@ -916,7 +916,7 @@ class CampaignController {
                 $r['skip_reason'] ?? '',
                 $r['last_error'] ?? '',
                 $r['created_at'] ?? '',
-            ]);
+            ], ',', '"', '\\');
         }
 
         fclose($output);

@@ -84,15 +84,17 @@ class Auth {
     }
 
     public static function user(): ?User {
-        if (self::$user !== null) {
+        $id = self::id();
+        if (!$id) {
+            self::$user = null;
+            return null;
+        }
+
+        if (self::$user !== null && (int)self::$user->id === (int)$id) {
             return self::$user;
         }
 
-        $id = self::id();
-        if ($id) {
-            self::$user = User::find($id);
-        }
-
+        self::$user = User::find($id);
         return self::$user;
     }
 

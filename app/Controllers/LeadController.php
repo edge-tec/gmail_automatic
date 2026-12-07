@@ -555,11 +555,11 @@ class LeadController {
         $result = array_map(function($op) {
             return [
                 'id' => $op->id,
-                'operation_type' => $op->operation_type,
-                'total_leads' => $op->total_leads,
-                'processed_leads' => $op->processed_leads,
-                'deleted_leads' => $op->deleted_leads,
-                'failed_leads' => $op->failed_leads,
+                'operation_type' => $op->action_type,
+                'total_leads' => $op->requested_count,
+                'processed_leads' => $op->completed_count + $op->failed_count,
+                'deleted_leads' => $op->completed_count,
+                'failed_leads' => $op->failed_count,
                 'progress_percentage' => $op->getProgressPercentage(),
                 'status' => $op->status,
                 'created_at' => $op->created_at,

@@ -342,10 +342,10 @@
                     <?php foreach ($recentOperations as $op): ?>
                     <tr>
                         <td class="font-monospace">#<?= $op->id ?></td>
-                        <td><span class="badge bg-light text-dark border"><?= e($op->operation_type) ?></span></td>
-                        <td><?= number_format($op->total_leads) ?></td>
-                        <td><?= number_format($op->processed_leads) ?></td>
-                        <td class="text-success fw-semibold"><?= number_format($op->deleted_leads) ?></td>
+                        <td><span class="badge bg-light text-dark border"><?= e($op->action_type) ?></span></td>
+                        <td><?= number_format($op->requested_count) ?></td>
+                        <td><?= number_format($op->completed_count + $op->failed_count) ?></td>
+                        <td class="text-success fw-semibold"><?= number_format($op->completed_count) ?></td>
                         <td style="min-width: 120px;">
                             <div class="progress" style="height: 6px;">
                                 <div class="progress-bar <?= $op->status === 'completed' ? 'bg-success' : ($op->status === 'failed' ? 'bg-danger' : 'bg-primary progress-bar-striped progress-bar-animated') ?>" style="width: <?= $op->getProgressPercentage() ?>%;"></div>

@@ -160,6 +160,10 @@ class SkippedEmailLog {
             $sql .= " AND s.user_id = :uid";
             $params['uid'] = (int)$filters['user_id'];
         }
+        if (!empty($filters['account_id'])) {
+            $sql .= " AND s.gmail_account_id = :acc";
+            $params['acc'] = (int)$filters['account_id'];
+        }
 
         if (!empty($filters['skip_type'])) {
             $sql .= " AND s.skip_type = :stype";
@@ -193,6 +197,10 @@ class SkippedEmailLog {
         if (!empty($filters['user_id'])) {
             $sql .= " AND s.user_id = :uid";
             $params['uid'] = (int)$filters['user_id'];
+        }
+        if (!empty($filters['account_id'])) {
+            $sql .= " AND s.gmail_account_id = :acc";
+            $params['acc'] = (int)$filters['account_id'];
         }
 
         if (!empty($filters['skip_type'])) {

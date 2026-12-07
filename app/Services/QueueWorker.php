@@ -527,9 +527,9 @@ class QueueWorker {
                 $replyRecipient = AutoReplyRecipient::findByUserAndSender($account->user_id, $recipientEmail);
                 if ($replyRecipient) {
                     $replyRecipient->recordStepSent($stepNumber, $totalSteps, $sentAt, $account->id);
+                } else {
+                    DailyUsage::incrementReplyMessage($account->id);
                 }
-
-                DailyUsage::incrementReplyMessage($account->id);
 
                 logger("[QueueWorker] Traffic: {$recipientEmail} | Step #{$stepNumber} sent successfully via {$account->gmail_email} | Sequence: {$stepNumber}/{$totalSteps}", 'info', $account->user_id, $account->id);
 

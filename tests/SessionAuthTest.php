@@ -117,33 +117,52 @@ class SessionAuthTest extends TestCase {
 
     public function testUserRegistrationWithTrialAndNotifications(): void {
         $email = 'reg_' . uniqid() . '@test.com';
-        $request = new \App\Core\Request(
-            'POST',
-            '/register',
-            [],
-            [],
-            [],
-            [
-                'name' => 'John Doe',
-                'email' => $email,
-                'password' => 'SecretPassword123',
-                'password_confirmation' => 'SecretPassword123',
-                'start_trial' => '1',
-            ]
-        );
+        $prevRemoteAddr = $_SERVER['REMOTE_ADDR'] ?? null;
+        $testIp = '198.51.100.' . random_int(1, 254);
+        $_SERVER['REMOTE_ADDR'] = $testIp;
+        $throttleFile = storage_path('logs/.reg_throttle_' . md5($testIp));
+        if (is_file($throttleFile)) {
+            @unlink($throttleFile);
+        }
 
-        $controller = new \App\Controllers\AuthController();
-        
-        // Execute registration - should not throw 500 Class not found exception
-        $controller->register($request);
+        try {
+            $request = new \App\Core\Request(
+                'POST',
+                '/register',
+                [],
+                [],
+                [],
+                [
+                    'name' => 'John Doe',
+                    'email' => $email,
+                    'password' => 'SecretPassword123',
+                    'password_confirmation' => 'SecretPassword123',
+                    'start_trial' => '1',
+                ]
+            );
 
-        $user = User::findByEmail($email);
-        $this->assertNotNull($user);
-        $this->assertEquals('John Doe', $user->name);
-        $this->assertEquals('trialing', $user->subscription_status);
-        $this->assertEquals('active', $user->trial_status);
-        $this->assertTrue($user->isTrialActive());
-        $this->assertTrue(Auth::check());
-        $this->assertEquals($user->id, Auth::id());
+            $controller = new \App\Controllers\AuthController();
+            
+            // Execute registration - should not throw 500 Class not found exception
+            $controller->register($request);
+
+            $user = User::findByEmail($email);
+            $this->assertNotNull($user);
+            $this->assertEquals('John Doe', $user->name);
+            $this->assertEquals('trialing', $user->subscription_status);
+            $this->assertEquals('active', $user->trial_status);
+            $this->assertTrue($user->isTrialActive());
+            $this->assertTrue(Auth::check());
+            $this->assertEquals($user->id, Auth::id());
+        } finally {
+            if ($prevRemoteAddr === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $prevRemoteAddr;
+            }
+            if (is_file($throttleFile)) {
+                @unlink($throttleFile);
+            }
+        }
     }
 }

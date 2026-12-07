@@ -171,7 +171,13 @@ class LeadFileController {
         if (!$this->checkPermission('lead_files.cleanup')) return;
 
         // Reset failed tasks back to pending
-        \App\Core\Database::execute("UPDATE lead_storage_cleanups SET status = 'pending', retry_count = 0, error_message = NULL WHERE status = 'failed'");
+        $params = [];
+        $sql = "UPDATE lead_storage_cleanups SET status = 'pending', retry_count = 0, last_error = NULL, next_retry_at = NULL WHERE status = 'failed'";
+        if (!$user->isAdmin()) {
+            $sql .= " AND user_id = :uid";
+            $params['uid'] = $user->id;
+        }
+        \App\Core\Database::execute($sql, $params);
         $processed = LeadStorageService::processPendingStorageCleanups(50);
         flash('success', "Failed tasks reset and reprocessed: {$processed['success']} succeeded, {$processed['failed']} pending.");
         redirect('/lead-files');

@@ -801,7 +801,7 @@ class ReplySequenceAndFollowupCampaignTest extends TestCase {
         $this->assertEquals(1, $r1['reply_step']);
         $this->worker->run(true);
 
-        // 2. Email 2 -> Account B -> Reply #2 (MUST NOT BE REPLY #1)
+        // 2. Email 2 -> Account B -> SKIPPED (Account-Lock binds sender to Account A)
         $r2 = $engineB->processIncomingMessage([
             'message_id' => 'msg_multi_2_' . uniqid(),
             'thread_id' => 'th_multi_2_' . uniqid(),
@@ -812,11 +812,10 @@ class ReplySequenceAndFollowupCampaignTest extends TestCase {
             'body' => 'Text B',
             'date' => date('Y-m-d H:i:s'),
         ]);
-        $this->assertEquals('scheduled', $r2['status']);
-        $this->assertEquals(2, $r2['reply_step'], 'Email to Acc B must receive Reply #2');
-        $this->worker->run(true);
+        $this->assertEquals('skipped', $r2['status'], 'Email to Acc B must be skipped due to Account-Lock');
+        $this->assertEquals('account_locked', $r2['skip_type'] ?? '');
 
-        // 3. Email 3 -> Account C -> Reply #3 (MUST NOT BE REPLY #1)
+        // 3. Email 3 -> Account C -> SKIPPED (Account-Lock binds sender to Account A)
         $r3 = $engineC->processIncomingMessage([
             'message_id' => 'msg_multi_3_' . uniqid(),
             'thread_id' => 'th_multi_3_' . uniqid(),
@@ -827,29 +826,30 @@ class ReplySequenceAndFollowupCampaignTest extends TestCase {
             'body' => 'Text C',
             'date' => date('Y-m-d H:i:s'),
         ]);
-        $this->assertEquals('scheduled', $r3['status']);
-        $this->assertEquals(3, $r3['reply_step'], 'Email to Acc C must receive Reply #3');
-        $this->worker->run(true);
+        $this->assertEquals('skipped', $r3['status'], 'Email to Acc C must be skipped due to Account-Lock');
+        $this->assertEquals('account_locked', $r3['skip_type'] ?? '');
 
-        // 4. Email 4 -> Account A -> Reply #4
-        $r4 = $engineA->processIncomingMessage([
-            'message_id' => 'msg_multi_4_' . uniqid(),
-            'thread_id' => 'th_multi_4_' . uniqid(),
-            'sender_email' => $sender,
-            'sender_name' => 'Multi Lead',
-            'subject' => 'Inquiry to Acc A again',
-            'snippet' => 'Text A2',
-            'body' => 'Text A2',
-            'date' => date('Y-m-d H:i:s'),
-        ]);
-        $this->assertEquals('scheduled', $r4['status']);
-        $this->assertEquals(4, $r4['reply_step']);
-        $this->worker->run(true);
+        // 4-7. Subsequent emails to Account A advance Replies #2, #3, #4, #5 in order
+        foreach ([2, 3, 4, 5] as $expectedStep) {
+            $rx = $engineA->processIncomingMessage([
+                'message_id' => 'msg_multi_a_' . $expectedStep . '_' . uniqid(),
+                'thread_id' => 'th_multi_a_' . $expectedStep . '_' . uniqid(),
+                'sender_email' => $sender,
+                'sender_name' => 'Multi Lead',
+                'subject' => 'Inquiry to Acc A #' . $expectedStep,
+                'snippet' => 'Text A ' . $expectedStep,
+                'body' => 'Text A ' . $expectedStep,
+                'date' => date('Y-m-d H:i:s'),
+            ]);
+            $this->assertEquals('scheduled', $rx['status']);
+            $this->assertEquals($expectedStep, $rx['reply_step']);
+            $this->worker->run(true);
+        }
 
-        // 5. Email 5 -> Account D -> Reply #5
-        $r5 = $engineD->processIncomingMessage([
-            'message_id' => 'msg_multi_5_' . uniqid(),
-            'thread_id' => 'th_multi_5_' . uniqid(),
+        // 8. Email 8 -> Account D -> SKIPPED (Account-Lock)
+        $rD = $engineD->processIncomingMessage([
+            'message_id' => 'msg_multi_d_' . uniqid(),
+            'thread_id' => 'th_multi_d_' . uniqid(),
             'sender_email' => $sender,
             'sender_name' => 'Multi Lead',
             'subject' => 'Inquiry to Acc D',
@@ -857,23 +857,22 @@ class ReplySequenceAndFollowupCampaignTest extends TestCase {
             'body' => 'Text D',
             'date' => date('Y-m-d H:i:s'),
         ]);
-        $this->assertEquals('scheduled', $r5['status']);
-        $this->assertEquals(5, $r5['reply_step']);
-        $this->worker->run(true);
+        $this->assertEquals('skipped', $rD['status']);
+        $this->assertEquals('account_locked', $rD['skip_type'] ?? '');
 
-        // 6. Email 6 -> Account B -> DUPLICATE / SKIP (ALL 5 REPLIES COMPLETED)
-        $r6 = $engineB->processIncomingMessage([
-            'message_id' => 'msg_multi_6_' . uniqid(),
-            'thread_id' => 'th_multi_6_' . uniqid(),
+        // 9. Email 9 -> Account A -> DUPLICATE / SKIP (ALL 5 REPLIES COMPLETED)
+        $rFinal = $engineA->processIncomingMessage([
+            'message_id' => 'msg_multi_final_' . uniqid(),
+            'thread_id' => 'th_multi_final_' . uniqid(),
             'sender_email' => $sender,
             'sender_name' => 'Multi Lead',
-            'subject' => 'Inquiry to Acc B again',
-            'snippet' => 'Text B2',
-            'body' => 'Text B2',
+            'subject' => 'Inquiry to Acc A after sequence done',
+            'snippet' => 'Text Final',
+            'body' => 'Text Final',
             'date' => date('Y-m-d H:i:s'),
         ]);
-        $this->assertEquals('skipped', $r6['status'], 'Email 6 must be skipped as duplicate');
-        $this->assertTrue($r6['is_duplicate_traffic']);
+        $this->assertEquals('skipped', $rFinal['status'], 'Email 9 must be skipped after all 5 replies complete');
+        $this->assertTrue($rFinal['is_duplicate_traffic']);
     }
 
     /**
@@ -882,24 +881,61 @@ class ReplySequenceAndFollowupCampaignTest extends TestCase {
     public function testReconciliationMergesLegacyDuplicateRecordsIntoOneAuthoritativeSequence(): void {
         $sender = 'reconcile_lead_' . uniqid() . '@test.com';
 
-        // Insert legacy rows simulating previous multi-account bugs
-        Database::execute("INSERT INTO auto_reply_recipients (user_id, gmail_account_id, normalized_sender_email, reply_sequence_step, reply_sequence_total, reply_sequence_status, reply_status) VALUES (:uid, :acc, :sender, 1, 5, 'active', 'replied')", ['uid' => $this->user->id, 'acc' => $this->account->id, 'sender' => $sender]);
-        Database::execute("INSERT INTO auto_reply_recipients (user_id, gmail_account_id, normalized_sender_email, reply_sequence_step, reply_sequence_total, reply_sequence_status, reply_status) VALUES (:uid, :acc, :sender, 3, 5, 'active', 'replied')", ['uid' => $this->user->id, 'acc' => $this->account->id, 'sender' => $sender]);
-        Database::execute("INSERT INTO auto_reply_recipients (user_id, gmail_account_id, normalized_sender_email, reply_sequence_step, reply_sequence_total, reply_sequence_status, reply_status) VALUES (:uid, :acc, :sender, 2, 5, 'active', 'replied')", ['uid' => $this->user->id, 'acc' => $this->account->id, 'sender' => $sender]);
+        // Temporarily swap out unique-constrained table to simulate legacy duplicate rows on SQLite
+        Database::execute("PRAGMA foreign_keys = OFF");
+        Database::execute("DROP TABLE IF EXISTS auto_reply_recipients_orig");
+        Database::execute("ALTER TABLE auto_reply_recipients RENAME TO auto_reply_recipients_orig");
+        Database::execute("CREATE TABLE auto_reply_recipients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            gmail_account_id INTEGER NOT NULL,
+            source_mailbox_id INTEGER NULL,
+            normalized_sender_email VARCHAR(255) NOT NULL,
+            first_message_id VARCHAR(191) NULL,
+            first_thread_id VARCHAR(191) NULL,
+            reply_sequence_step INTEGER NOT NULL DEFAULT 0,
+            reply_sequence_total INTEGER NOT NULL DEFAULT 1,
+            reply_sequence_status VARCHAR(50) NOT NULL DEFAULT 'active',
+            reply_sequence_completed_at TEXT NULL,
+            reply_sent_at TEXT NULL,
+            daily_counted INTEGER NOT NULL DEFAULT 0,
+            counted_date DATE NULL,
+            recipient_replied_for_step INTEGER NOT NULL DEFAULT 0,
+            last_recipient_reply_at TEXT NULL,
+            reply_status VARCHAR(50) NOT NULL DEFAULT 'pending',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )");
 
-        // Run reconciliation
-        AutoReplyRecipient::reconcileExistingDuplicates();
+        try {
+            // Insert legacy rows simulating previous multi-account bugs
+            Database::execute("INSERT INTO auto_reply_recipients (user_id, gmail_account_id, normalized_sender_email, reply_sequence_step, reply_sequence_total, reply_sequence_status, reply_status) VALUES (:uid, :acc, :sender, 1, 5, 'active', 'replied')", ['uid' => $this->user->id, 'acc' => $this->account->id, 'sender' => $sender]);
+            Database::execute("INSERT INTO auto_reply_recipients (user_id, gmail_account_id, normalized_sender_email, reply_sequence_step, reply_sequence_total, reply_sequence_status, reply_status) VALUES (:uid, :acc, :sender, 3, 5, 'active', 'replied')", ['uid' => $this->user->id, 'acc' => $this->account->id, 'sender' => $sender]);
+            Database::execute("INSERT INTO auto_reply_recipients (user_id, gmail_account_id, normalized_sender_email, reply_sequence_step, reply_sequence_total, reply_sequence_status, reply_status) VALUES (:uid, :acc, :sender, 2, 5, 'active', 'replied')", ['uid' => $this->user->id, 'acc' => $this->account->id, 'sender' => $sender]);
 
-        // Verify only 1 record exists and has max step = 3
-        $rows = Database::query("SELECT * FROM auto_reply_recipients WHERE user_id = :uid AND normalized_sender_email = :sender", ['uid' => $this->user->id, 'sender' => $sender]);
-        $this->assertCount(1, $rows, 'Only one authoritative record must remain');
-        $this->assertEquals(3, (int)$rows[0]['reply_sequence_step'], 'Highest completed step (3) must be preserved');
+            // Run reconciliation
+            AutoReplyRecipient::reconcileExistingDuplicates();
+
+            // Verify only 1 record exists and has max step = 3
+            $rows = Database::query("SELECT * FROM auto_reply_recipients WHERE user_id = :uid AND normalized_sender_email = :sender", ['uid' => $this->user->id, 'sender' => $sender]);
+            $this->assertCount(1, $rows, 'Only one authoritative record must remain');
+            $this->assertEquals(3, (int)$rows[0]['reply_sequence_step'], 'Highest completed step (3) must be preserved');
+        } finally {
+            Database::execute("DROP TABLE IF EXISTS auto_reply_recipients");
+            Database::execute("ALTER TABLE auto_reply_recipients_orig RENAME TO auto_reply_recipients");
+            Database::execute("PRAGMA foreign_keys = ON");
+        }
     }
 
     /**
      * Test 22: Exact Gmail Message ID Deduplication
      */
     public function testExactGmailMessageIdDeduplicationIsSeparateFromSequence(): void {
+        $this->settings->update([
+            'auto_reply_enabled' => 1,
+            'reply_message' => 'Initial Auto Reply',
+            'max_reply_per_thread' => 5,
+        ]);
         $engine = new AutomationEngine($this->account);
         $sameMsgId = 'msg_exact_duplicate_' . uniqid();
         $sender = 'exact_lead_' . uniqid() . '@test.com';
@@ -928,8 +964,8 @@ class ReplySequenceAndFollowupCampaignTest extends TestCase {
             'body' => 'World',
             'date' => date('Y-m-d H:i:s'),
         ]);
-        $this->assertEquals('skipped', $r2['status']);
-        $this->assertEquals('Message already processed', $r2['reason']);
+        $this->assertEquals('duplicate', $r2['status']);
+        $this->assertEquals($sameMsgId, $r2['message_id'] ?? '');
     }
 
     /**

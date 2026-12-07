@@ -164,7 +164,7 @@ class ReplyReportController {
                 $log['processed_at'] ?? 'N/A',
                 $log['attempts'] ?? 0,
                 $log['last_error'] ?? '',
-            ]);
+            ], ',', '"', '\\');
         }
 
         fclose($output);

@@ -20,6 +20,9 @@ class Lead {
     public ?string $archived_at = null;
     public ?string $created_at = null;
     public ?string $updated_at = null;
+    public ?string $owner_name = null;
+    public ?string $owner_email = null;
+    public int $files_count = 0;
 
     private static bool $schemaEnsured = false;
 

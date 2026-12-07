@@ -213,7 +213,7 @@
                             <tr>
                                 <td class="font-monospace">#<?= $c->id ?></td>
                                 <td class="font-monospace"><?= e($c->file_path) ?></td>
-                                <td><?= e($c->trigger_type) ?></td>
+                                <td><?= e($c->operation_id ? 'Batch #' . $c->operation_id : 'Manual / File Delete') ?></td>
                                 <td><?= $c->retry_count ?></td>
                                 <td class="text-muted"><?= $c->next_retry_at ? date('H:i:s', strtotime($c->next_retry_at)) : 'Immediate' ?></td>
                                 <td>
@@ -225,7 +225,7 @@
                                         <span class="badge bg-warning-subtle text-warning">Pending</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-danger small"><?= e($c->error_message ?: '—') ?></td>
+                                <td class="text-danger small"><?= e($c->last_error ?: '—') ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

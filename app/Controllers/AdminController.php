@@ -1037,7 +1037,7 @@ class AdminController {
             'Skip Reason',
             'Error Details',
             'Imported Date',
-        ]);
+        ], ',', '"', '\\');
 
         foreach ($rows as $row) {
             fputcsv($output, [
@@ -1059,7 +1059,7 @@ class AdminController {
                 $row['skip_reason'] ?? '',
                 $row['last_error'] ?? '',
                 $row['created_at'] ?? '',
-            ]);
+            ], ',', '"', '\\');
         }
 
         fclose($output);
@@ -1237,7 +1237,7 @@ class AdminController {
             'Status',
             'Auto-Replied At',
             'Gmail Thread ID',
-        ]);
+        ], ',', '"', '\\');
 
         foreach ($exportedList as $item) {
             fputcsv($output, [
@@ -1252,7 +1252,7 @@ class AdminController {
                 $item['status'],
                 $item['sent_at'],
                 $item['thread_id'],
-            ]);
+            ], ',', '"', '\\');
         }
 
         fclose($output);
