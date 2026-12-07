@@ -147,7 +147,7 @@ if (auth_user() && (auth_user()->role ?? '') === 'admin') {
                 <hr class="my-3">
                 <div class="sidebar-heading px-2 mb-2">Admin Area</div>
                 <li>
-                    <a href="<?= url('/admin') ?>" class="nav-link <?= $_SERVER['REQUEST_URI'] === '/admin' ? 'active' : '' ?>">
+                    <a href="<?= url('/admin') ?>" class="nav-link <?= ($_SERVER['REQUEST_URI'] ?? '') === '/admin' ? 'active' : '' ?>">
                         <i class="fa-solid fa-gauge-high"></i>
                         <span>Admin Overview</span>
                     </a>

@@ -328,4 +328,51 @@ class LeadManagementSystemTest extends TestCase {
 
         @unlink($orphanFile);
     }
+
+    public function testAdminLeadPermissionsRouteShowUpdateAndPreset(): void {
+        if (!defined('TESTING')) {
+            define('TESTING', true);
+        }
+        \App\Core\Session::set('user_id', self::$adminUser->id);
+        \App\Core\Session::set('_csrf_token', 'test_csrf_tok');
+
+        // Ensure userB starts without leads.delete
+        self::$userB->setLeadPermission('leads.delete', false);
+
+        $router = new \App\Core\Router();
+        require base_path('routes/web.php');
+
+        // 1. GET /admin/users/{id}/permissions via Router::dispatch
+        $getReq = new \App\Core\Request('GET', '/admin/users/' . self::$userB->id . '/permissions');
+        $html = $router->dispatch($getReq);
+
+        $this->assertStringContainsString('Lead Access Control (RBAC)', $html);
+        $this->assertStringContainsString(self::$userB->email, $html);
+        // leads.view should be checked by default, leads.delete must NOT be checked
+        $this->assertMatchesRegularExpression('/id="perm_leads_view"[^>]*checked/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="perm_leads_delete"[^>]*checked/', $html);
+
+        // 2. POST /admin/users/{id}/permissions/preset
+        $presetReq = new \App\Core\Request('POST', '/admin/users/' . self::$userB->id . '/permissions/preset', [
+            '_token' => 'test_csrf_tok',
+            'preset' => 'lead_manager',
+        ]);
+        $_POST['_token'] = 'test_csrf_tok';
+        $router->dispatch($presetReq);
+        $this->assertTrue(self::$userB->hasLeadPermission('leads.delete'));
+        $this->assertFalse(self::$userB->hasLeadPermission('leads.clear'));
+
+        // 3. POST /admin/users/{id}/permissions (granular update)
+        $updateReq = new \App\Core\Request('POST', '/admin/users/' . self::$userB->id . '/permissions', [
+            '_token' => 'test_csrf_tok',
+            'permissions' => [
+                'leads.view' => '1',
+                'leads.clear' => '1',
+            ],
+        ]);
+        $router->dispatch($updateReq);
+        $this->assertTrue(self::$userB->hasLeadPermission('leads.view'));
+        $this->assertTrue(self::$userB->hasLeadPermission('leads.clear'));
+        $this->assertFalse(self::$userB->hasLeadPermission('leads.delete'));
+    }
 }

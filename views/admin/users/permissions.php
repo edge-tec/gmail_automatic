@@ -2,6 +2,12 @@
 /**
  * Admin Lead Permissions & RBAC View for User
  */
+$isPermGranted = static function (array $perms, string $key): bool {
+    if (!isset($perms[$key])) {
+        return false;
+    }
+    return is_array($perms[$key]) ? !empty($perms[$key]['granted']) : !empty($perms[$key]);
+};
 ?>
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
     <div>
@@ -107,10 +113,10 @@
                         'leads.manage' => 'Full lead management administrative authority',
                     ];
                 ?>
-                <?php foreach ($leadOps as $permKey => $desc): ?>
+                <?php foreach ($leadOps as $permKey => $desc): $granted = $isPermGranted($userPerms, $permKey); ?>
                     <div class="col-md-6 col-lg-4">
-                        <div class="form-check form-switch p-3 border rounded h-100 <?= !empty($userPerms[$permKey]) ? 'bg-light border-success-subtle' : '' ?>">
-                            <input class="form-check-input ms-0 me-3" type="checkbox" name="permissions[<?= $permKey ?>]" value="1" id="perm_<?= str_replace('.', '_', $permKey) ?>" <?= !empty($userPerms[$permKey]) ? 'checked' : '' ?>>
+                        <div class="form-check form-switch p-3 border rounded h-100 <?= $granted ? 'bg-light border-success-subtle' : '' ?>">
+                            <input class="form-check-input ms-0 me-3" type="checkbox" name="permissions[<?= $permKey ?>]" value="1" id="perm_<?= str_replace('.', '_', $permKey) ?>" <?= $granted ? 'checked' : '' ?>>
                             <label class="form-check-label d-block cursor-pointer" for="perm_<?= str_replace('.', '_', $permKey) ?>">
                                 <div class="fw-semibold text-dark font-monospace small"><?= $permKey ?></div>
                                 <div class="text-muted" style="font-size: 11px;"><?= $desc ?></div>
@@ -133,10 +139,10 @@
                         'lead_storage.view' => 'Scan physical storage for orphaned files and broken references',
                     ];
                 ?>
-                <?php foreach ($storageOps as $permKey => $desc): ?>
+                <?php foreach ($storageOps as $permKey => $desc): $granted = $isPermGranted($userPerms, $permKey); ?>
                     <div class="col-md-6 col-lg-4">
-                        <div class="form-check form-switch p-3 border rounded h-100 <?= !empty($userPerms[$permKey]) ? 'bg-light border-success-subtle' : '' ?>">
-                            <input class="form-check-input ms-0 me-3" type="checkbox" name="permissions[<?= $permKey ?>]" value="1" id="perm_<?= str_replace('.', '_', $permKey) ?>" <?= !empty($userPerms[$permKey]) ? 'checked' : '' ?>>
+                        <div class="form-check form-switch p-3 border rounded h-100 <?= $granted ? 'bg-light border-success-subtle' : '' ?>">
+                            <input class="form-check-input ms-0 me-3" type="checkbox" name="permissions[<?= $permKey ?>]" value="1" id="perm_<?= str_replace('.', '_', $permKey) ?>" <?= $granted ? 'checked' : '' ?>>
                             <label class="form-check-label d-block cursor-pointer" for="perm_<?= str_replace('.', '_', $permKey) ?>">
                                 <div class="fw-semibold text-dark font-monospace small"><?= $permKey ?></div>
                                 <div class="text-muted" style="font-size: 11px;"><?= $desc ?></div>
@@ -151,9 +157,10 @@
                 <i class="fa-solid fa-clipboard-check me-1"></i> Compliance &amp; Audit Logs
             </h6>
             <div class="row g-3 mb-4">
+                <?php $auditGranted = $isPermGranted($userPerms, 'lead_audit.view'); ?>
                 <div class="col-md-6 col-lg-4">
-                    <div class="form-check form-switch p-3 border rounded h-100 <?= !empty($userPerms['lead_audit.view']) ? 'bg-light border-success-subtle' : '' ?>">
-                        <input class="form-check-input ms-0 me-3" type="checkbox" name="permissions[lead_audit.view]" value="1" id="perm_lead_audit_view" <?= !empty($userPerms['lead_audit.view']) ? 'checked' : '' ?>>
+                    <div class="form-check form-switch p-3 border rounded h-100 <?= $auditGranted ? 'bg-light border-success-subtle' : '' ?>">
+                        <input class="form-check-input ms-0 me-3" type="checkbox" name="permissions[lead_audit.view]" value="1" id="perm_lead_audit_view" <?= $auditGranted ? 'checked' : '' ?>>
                         <label class="form-check-label d-block cursor-pointer" for="perm_lead_audit_view">
                             <div class="fw-semibold text-dark font-monospace small">lead_audit.view</div>
                             <div class="text-muted" style="font-size: 11px;">View immutable audit trail and historical deletion diffs</div>

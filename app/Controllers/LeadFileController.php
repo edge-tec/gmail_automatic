@@ -107,11 +107,11 @@ class LeadFileController {
         redirect('/lead-files');
     }
 
-    public function deleteFile(Request $request, array $params = []): void {
+    public function deleteFile(Request $request, int|string|array $params = 0): void {
         $user = $this->getAuthenticatedUser();
         if (!$this->checkPermission('lead_files.delete')) return;
 
-        $id = (int)($params['id'] ?? $request->input('id', 0));
+        $id = is_array($params) ? (int)($params['id'] ?? $request->input('id', 0)) : (int)($params ?: $request->input('id', 0));
         $file = LeadFile::findForUser($id, $user->id);
 
         if (!$file) {

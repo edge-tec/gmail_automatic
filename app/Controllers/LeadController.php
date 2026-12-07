@@ -78,13 +78,20 @@ class LeadController {
         ]);
     }
 
-    public function show(Request $request, array $params = []): void {
+    private function resolveId(Request $request, int|string|array $id): int {
+        if (is_array($id)) {
+            return (int)($id['id'] ?? $request->input('id', 0));
+        }
+        return (int)($id ?: $request->input('id', 0));
+    }
+
+    public function show(Request $request, int|string|array $params = 0): void {
         $user = $this->getAuthenticatedUser();
         if (!$user->hasLeadPermission('leads.view')) {
             Response::json(['error' => 'Permission denied'], 403);
         }
 
-        $id = (int)($params['id'] ?? $request->input('id', 0));
+        $id = $this->resolveId($request, $params);
         $lead = Lead::findForUser($id, $user->id);
 
         if (!$lead) {
@@ -176,11 +183,11 @@ class LeadController {
         redirect('/leads');
     }
 
-    public function update(Request $request, array $params = []): void {
+    public function update(Request $request, int|string|array $params = 0): void {
         $user = $this->getAuthenticatedUser();
         if (!$this->checkPermission('leads.edit')) return;
 
-        $id = (int)($params['id'] ?? $request->input('id', 0));
+        $id = $this->resolveId($request, $params);
         $lead = Lead::findForUser($id, $user->id);
         if (!$lead) {
             flash('error', 'Lead not found.');
@@ -247,11 +254,11 @@ class LeadController {
         redirect('/leads');
     }
 
-    public function archive(Request $request, array $params = []): void {
+    public function archive(Request $request, int|string|array $params = 0): void {
         $user = $this->getAuthenticatedUser();
         if (!$this->checkPermission('leads.edit')) return;
 
-        $id = (int)($params['id'] ?? $request->input('id', 0));
+        $id = $this->resolveId($request, $params);
         $lead = Lead::findForUser($id, $user->id);
         if (!$lead) {
             flash('error', 'Lead not found.');
@@ -277,11 +284,11 @@ class LeadController {
         redirect('/leads');
     }
 
-    public function restore(Request $request, array $params = []): void {
+    public function restore(Request $request, int|string|array $params = 0): void {
         $user = $this->getAuthenticatedUser();
         if (!$this->checkPermission('leads.edit')) return;
 
-        $id = (int)($params['id'] ?? $request->input('id', 0));
+        $id = $this->resolveId($request, $params);
         $lead = Lead::findForUser($id, $user->id);
         if (!$lead) {
             flash('error', 'Lead not found.');
@@ -307,11 +314,11 @@ class LeadController {
         redirect('/leads');
     }
 
-    public function destroy(Request $request, array $params = []): void {
+    public function destroy(Request $request, int|string|array $params = 0): void {
         $user = $this->getAuthenticatedUser();
         if (!$this->checkPermission('leads.delete')) return;
 
-        $id = (int)($params['id'] ?? $request->input('id', 0));
+        $id = $this->resolveId($request, $params);
         
         $result = LeadManagementService::deleteLeadPermanently($user->id, $id, [
             'ip' => $request->server('REMOTE_ADDR'),

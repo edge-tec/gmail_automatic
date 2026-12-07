@@ -12,31 +12,41 @@ use Exception;
 
 class LeadPermissionController {
 
-    private function requireAdmin(): \App\Models\User {
+    private function requireAdmin(): ?\App\Models\User {
         $user = Auth::user();
         if (!$user || $user->role !== 'admin') {
             flash('error', 'Administrator privileges are required.');
             redirect('/dashboard');
-            exit;
+            return null;
         }
         return $user;
     }
 
-    public function show(Request $request, array $params = []): string {
-        $admin = $this->requireAdmin();
+    private function resolveId(Request $request, int|string|array $id): int {
+        if (is_array($id)) {
+            return (int)($id['id'] ?? $request->input('id', 0));
+        }
+        return (int)($id ?: $request->input('id', 0));
+    }
 
-        $userId = (int)($params['id'] ?? $request->input('id', 0));
+    public function show(Request $request, int|string|array $id = 0): string {
+        $admin = $this->requireAdmin();
+        if (!$admin) {
+            return '';
+        }
+
+        $userId = $this->resolveId($request, $id);
         $targetUser = User::find($userId);
 
         if (!$targetUser) {
             flash('error', 'User not found.');
             redirect('/admin/users');
-            exit;
+            return '';
         }
 
-        $allKeys = UserLeadPermission::ALL_PERMISSIONS;
+        $allKeys = array_keys(UserLeadPermission::PERMISSIONS);
         $userPerms = $targetUser->getLeadPermissions();
-        $presets = UserLeadPermission::ROLE_PRESETS;
+        $presets = UserLeadPermission::PRESETS;
 
         return View::render('admin/users/permissions', [
             'admin' => $admin,
@@ -47,10 +57,13 @@ class LeadPermissionController {
         ]);
     }
 
-    public function update(Request $request, array $params = []): void {
+    public function update(Request $request, int|string|array $id = 0): void {
         $admin = $this->requireAdmin();
+        if (!$admin) {
+            return;
+        }
 
-        $userId = (int)($params['id'] ?? $request->input('id', 0));
+        $userId = $this->resolveId($request, $id);
         $targetUser = User::find($userId);
 
         if (!$targetUser) {
@@ -62,13 +75,13 @@ class LeadPermissionController {
         $submitted = (array)$request->input('permissions', []);
         $beforePerms = $targetUser->getLeadPermissions();
 
-        // Build boolean map for all known keys
+        // Build boolean map for all known keys and persist each permission
         $newPerms = [];
-        foreach (UserLeadPermission::ALL_PERMISSIONS as $key) {
-            $newPerms[$key] = !empty($submitted[$key]);
+        foreach (array_keys(UserLeadPermission::PERMISSIONS) as $key) {
+            $granted = !empty($submitted[$key]);
+            $newPerms[$key] = $granted;
+            UserLeadPermission::setPermission($targetUser->id, $key, $granted, $admin->id);
         }
-
-        UserLeadPermission::setUserPermissions($targetUser->id, $newPerms, $admin->id);
 
         LeadAuditService::log(
             userId: $admin->id,
@@ -86,10 +99,13 @@ class LeadPermissionController {
         redirect("/admin/users/{$targetUser->id}/permissions");
     }
 
-    public function applyPreset(Request $request, array $params = []): void {
+    public function applyPreset(Request $request, int|string|array $id = 0): void {
         $admin = $this->requireAdmin();
+        if (!$admin) {
+            return;
+        }
 
-        $userId = (int)($params['id'] ?? $request->input('id', 0));
+        $userId = $this->resolveId($request, $id);
         $targetUser = User::find($userId);
 
         if (!$targetUser) {
@@ -99,7 +115,7 @@ class LeadPermissionController {
         }
 
         $preset = trim((string)$request->input('preset', ''));
-        if (!isset(UserLeadPermission::ROLE_PRESETS[$preset])) {
+        if (!isset(UserLeadPermission::PRESETS[$preset])) {
             flash('error', "Invalid permission preset '{$preset}'.");
             redirect("/admin/users/{$targetUser->id}/permissions");
             return;
